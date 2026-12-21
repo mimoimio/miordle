@@ -49,4 +49,4 @@ The app runs fully without Firebase. To enable sign-in and leaderboards:
 - `users/{uid}`: `displayName`, `totalSolved`, `totalPoints`, `createdAt`, `migrated`. Publicly readable (no email stored); only the owner can write.
 - `dailyResults/{dayIndex}/entries/{uid}`: one document per player per day: `solved`, `attempts`, `timeMs`, `name`, `createdAt`. Create-only, so the first finished daily counts. Losses are stored with `solved: false` and kept off the board.
 
-The daily board query (`solved == true`, ordered by `attempts`, then `timeMs`) and "my position" counts need the composite index in `firestore.indexes.json`.
+The daily board query (`solved == true`, ordered by `attempts`, then `timeMs`), "my position" counts, and fastest-time queries all use the composite index in `firestore.indexes.json`.

@@ -305,7 +305,13 @@ export async function fetchMyDailyStanding(
   const base = dailyEntries(db, dayIndex)
   const [fewerAttempts, fasterWithSameAttempts] = await Promise.all([
     getCountFromServer(
-      query(base, where('solved', '==', true), where('attempts', '<', attempts)),
+      query(
+        base,
+        where('solved', '==', true),
+        where('attempts', '<', attempts),
+        orderBy('attempts', 'asc'),
+        orderBy('timeMs', 'asc'),
+      ),
     ),
     getCountFromServer(
       query(

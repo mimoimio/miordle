@@ -98,24 +98,28 @@ function TodayBoard({
 }) {
   const [rows, setRows] = useState<DailyBoardRow[] | null>(null)
   const [standing, setStanding] = useState<DailyStanding | null>(null)
+  const [standingError, setStandingError] = useState(false)
   const [error, setError] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     setRows(null)
     setStanding(null)
+    setStandingError(false)
     setError(false)
 
     async function load() {
       try {
         const cloud = await loadCloud()
-        const [board, mine] = await Promise.all([
+        const [boardResult, standingResult] = await Promise.allSettled([
           cloud.fetchDailyBoard(today.dayIndex),
           user ? cloud.fetchMyDailyStanding(user.uid, today.dayIndex) : Promise.resolve(null),
         ])
         if (cancelled) return
-        setRows(board)
-        setStanding(mine)
+        if (boardResult.status === 'fulfilled') setRows(boardResult.value)
+        else setError(true)
+        if (standingResult.status === 'fulfilled') setStanding(standingResult.value)
+        else setStandingError(true)
       } catch {
         if (!cancelled) setError(true)
       }
@@ -159,6 +163,10 @@ function TodayBoard({
         <div className="mt-4 border-t border-zinc-800 pt-3">
           {user === null ? (
             <SignInPrompt onSignIn={onSignIn} />
+          ) : standingError ? (
+            <p className="text-xs text-zinc-500">
+              Couldn’t load your position. Reopen the leaderboard to try again.
+            </p>
           ) : standing === null ? null : standing.solved && standing.rank !== null ? (
             <>
               <p className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-wider text-zinc-500">
@@ -207,6 +215,7 @@ function LifetimeBoardList({
 }) {
   const [rows, setRows] = useState<LifetimeBoardRow[] | null>(null)
   const [rank, setRank] = useState<number | null>(null)
+  const [rankError, setRankError] = useState(false)
   const [error, setError] = useState(false)
 
   const myValue = profile ? (board === 'solved' ? profile.totalSolved : profile.totalPoints) : 0
@@ -215,18 +224,21 @@ function LifetimeBoardList({
     let cancelled = false
     setRows(null)
     setRank(null)
+    setRankError(false)
     setError(false)
 
     async function load() {
       try {
         const cloud = await loadCloud()
-        const [boardRows, myRank] = await Promise.all([
+        const [boardResult, rankResult] = await Promise.allSettled([
           cloud.fetchLifetimeBoard(board),
           user && profile ? cloud.fetchMyLifetimeRank(myValue, board) : Promise.resolve(null),
         ])
         if (cancelled) return
-        setRows(boardRows)
-        setRank(myRank)
+        if (boardResult.status === 'fulfilled') setRows(boardResult.value)
+        else setError(true)
+        if (rankResult.status === 'fulfilled') setRank(rankResult.value)
+        else setRankError(true)
       } catch {
         if (!cancelled) setError(true)
       }
@@ -266,6 +278,10 @@ function LifetimeBoardList({
         <div className="mt-4 border-t border-zinc-800 pt-3">
           {user === null ? (
             <SignInPrompt onSignIn={onSignIn} />
+          ) : rankError ? (
+            <p className="text-xs text-zinc-500">
+              Couldn’t load your position. Reopen the leaderboard to try again.
+            </p>
           ) : rank !== null && profile ? (
             <>
               <p className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-wider text-zinc-500">
