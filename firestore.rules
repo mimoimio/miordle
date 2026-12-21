@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// Casual-game rules: leaderboard data is publicly readable, and each signed-in
+// player can only write their own profile and their own daily results.
+// A daily result is created once and can never be updated or deleted.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /dailyResults/{day}/entries/{uid} {
+      allow read: if true;
+      allow create: if request.auth != null && request.auth.uid == uid;
+      allow update, delete: if false;
+    }
+  }
+}

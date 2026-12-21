@@ -14,6 +14,8 @@ export interface Stats {
   lastDailyIndex: number | null
 }
 
+export type StatsByMode = Record<Mode, Stats>
+
 export interface ToastMessage {
   id: number
   text: string

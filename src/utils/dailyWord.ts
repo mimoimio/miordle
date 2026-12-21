@@ -1,8 +1,10 @@
 import { ANSWERS } from '../data/words'
 
 const MS_PER_DAY = 86_400_000
-// Anchored to 2026-01-01T00:00:00. Everything is derived from calendar days,
-// so everyone on the same date sees the same answer.
+// The daily puzzle flips at midnight Malaysia time (UTC+8, no daylight saving).
+const MALAYSIA_OFFSET_MS = 8 * 60 * 60 * 1000
+// Anchored to 2026-01-01 in Malaysia time. Everything is derived from calendar
+// days in that fixed zone, so everyone gets the same puzzle at the same moment.
 const EPOCH = Date.UTC(2026, 0, 1)
 
 export interface Today {
@@ -10,17 +12,17 @@ export interface Today {
   dateKey: string
 }
 
-function localDayIndex(date: Date): number {
-  const midnightUtc = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
-  return Math.floor((midnightUtc - EPOCH) / MS_PER_DAY)
-}
-
 export function getToday(date: Date = new Date()): Today {
+  // Shift into Malaysia wall-clock time, then read the UTC calendar fields.
+  const shifted = new Date(date.getTime() + MALAYSIA_OFFSET_MS)
+  const year = shifted.getUTCFullYear()
+  const month = shifted.getUTCMonth()
+  const day = shifted.getUTCDate()
+  const midnightUtc = Date.UTC(year, month, day)
+
   return {
-    dayIndex: localDayIndex(date),
-    dateKey: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-      date.getDate(),
-    ).padStart(2, '0')}`,
+    dayIndex: Math.floor((midnightUtc - EPOCH) / MS_PER_DAY),
+    dateKey: `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
   }
 }
 
