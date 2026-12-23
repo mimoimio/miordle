@@ -8,6 +8,7 @@ A daily and unlimited Wordle-style game built with React, TypeScript, Vite, and 
 - **Local persistence** in `localStorage`: per-mode stats, the in-progress unlimited round, and the current daily.
 - **Daily timer**: starts the first time you open the daily each day, never resets, pauses nothing — it's wall-clock from first open to finish. The daily leaderboard sorts by fewest guesses, then fastest time.
 - **Leaderboards** (with Firebase): today's daily board (solvers only) and lifetime boards for most solved and most points (daily only: 1 guess = 6 pts … 6 guesses = 1 pt, loss = 0).
+- **Post-game daily modal**: after any finished daily (win or loss), shows the result, a Share button, today's top-5 leaderboard, and a sign-in prompt when signed out (returns to the modal after signing in so the board refreshes).
 - **Accounts**: Google or email/password, with play-first support — sign in only when you want your scores on the boards. Existing local daily stats upload on first sign-in.
 - Works offline/locally with no backend configured; accounts and leaderboards simply stay hidden.
 

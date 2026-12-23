@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
 import type {
-  DailyBoardRow,
-  DailyStanding,
   LifetimeBoard,
   LifetimeBoardRow,
   UserProfile,
 } from '../services/cloud'
 import { loadCloud } from '../services/cloudClient'
 import type { Today } from '../utils/dailyWord'
-import { formatDateKey, formatDuration } from '../utils/time'
+import { BoardRow, SignInPrompt, TodayBoard } from './TodayBoard'
 
 type LeaderboardTab = 'today' | 'lifetime'
 
@@ -20,53 +18,8 @@ interface LeaderboardModalProps {
   profile: UserProfile | null
   onClose: () => void
   onSignIn: () => void
-}
-
-function BoardRow({
-  rank,
-  name,
-  value,
-  isMe,
-}: {
-  rank: number
-  name: string
-  value: string
-  isMe: boolean
-}) {
-  return (
-    <li
-      className={[
-        'flex items-center gap-3 rounded-lg px-3 py-2 text-sm',
-        isMe
-          ? 'bg-emerald-600/15 text-emerald-50 ring-1 ring-emerald-500/40'
-          : 'text-zinc-200',
-      ].join(' ')}
-    >
-      <span className="w-8 shrink-0 text-right text-xs font-bold tabular-nums text-zinc-500">
-        {rank}
-      </span>
-      <span className="min-w-0 flex-1 truncate font-semibold">
-        {name}
-        {isMe ? <span className="ml-1 text-xs font-medium text-emerald-400">(you)</span> : null}
-      </span>
-      <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-400">{value}</span>
-    </li>
-  )
-}
-
-function SignInPrompt({ onSignIn }: { onSignIn: () => void }) {
-  return (
-    <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-800/40 px-3 py-2.5 text-xs text-zinc-400">
-      <span>Sign in to see your position.</span>
-      <button
-        type="button"
-        onClick={onSignIn}
-        className="shrink-0 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-emerald-500"
-      >
-        Sign in
-      </button>
-    </div>
-  )
+  /** Change this to force the today board to refetch. */
+  refreshKey?: string | number
 }
 
 function errorMessage() {
@@ -79,121 +32,6 @@ function errorMessage() {
 
 function loadingMessage() {
   return <p className="py-6 text-center text-xs text-zinc-500">Loading…</p>
-}
-
-function dailyValue(attempts: number, timeMs: number): string {
-  return `${attempts} ${attempts === 1 ? 'guess' : 'guesses'} · ${formatDuration(timeMs)}`
-}
-
-function TodayBoard({
-  today,
-  user,
-  displayName,
-  onSignIn,
-}: {
-  today: Today
-  user: User | null
-  displayName: string
-  onSignIn: () => void
-}) {
-  const [rows, setRows] = useState<DailyBoardRow[] | null>(null)
-  const [standing, setStanding] = useState<DailyStanding | null>(null)
-  const [standingError, setStandingError] = useState(false)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    setRows(null)
-    setStanding(null)
-    setStandingError(false)
-    setError(false)
-
-    async function load() {
-      try {
-        const cloud = await loadCloud()
-        const [boardResult, standingResult] = await Promise.allSettled([
-          cloud.fetchDailyBoard(today.dayIndex),
-          user ? cloud.fetchMyDailyStanding(user.uid, today.dayIndex) : Promise.resolve(null),
-        ])
-        if (cancelled) return
-        if (boardResult.status === 'fulfilled') setRows(boardResult.value)
-        else setError(true)
-        if (standingResult.status === 'fulfilled') setStanding(standingResult.value)
-        else setStandingError(true)
-      } catch {
-        if (!cancelled) setError(true)
-      }
-    }
-
-    void load()
-    return () => {
-      cancelled = true
-    }
-  }, [today.dayIndex, user])
-
-  return (
-    <div>
-      <p className="mb-3 text-xs text-zinc-500">
-        {formatDateKey(today.dateKey)} daily · fewest guesses first, then fastest time
-      </p>
-
-      {error ? (
-        errorMessage()
-      ) : rows === null ? (
-        loadingMessage()
-      ) : rows.length === 0 ? (
-        <p className="rounded-lg border border-zinc-800 bg-zinc-800/40 px-3 py-4 text-center text-xs text-zinc-400">
-          No one has solved today’s puzzle yet. Be the first!
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-1">
-          {rows.map((row, index) => (
-            <BoardRow
-              key={row.uid}
-              rank={index + 1}
-              name={row.name}
-              value={dailyValue(row.attempts, row.timeMs)}
-              isMe={user !== null && row.uid === user.uid}
-            />
-          ))}
-        </ul>
-      )}
-
-      {!error && rows !== null ? (
-        <div className="mt-4 border-t border-zinc-800 pt-3">
-          {user === null ? (
-            <SignInPrompt onSignIn={onSignIn} />
-          ) : standingError ? (
-            <p className="text-xs text-zinc-500">
-              Couldn’t load your position. Reopen the leaderboard to try again.
-            </p>
-          ) : standing === null ? null : standing.solved && standing.rank !== null ? (
-            <>
-              <p className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-wider text-zinc-500">
-                Your position
-              </p>
-              <ul className="flex flex-col gap-1">
-                <BoardRow
-                  rank={standing.rank}
-                  name={displayName}
-                  value={dailyValue(standing.attempts ?? 0, standing.timeMs ?? 0)}
-                  isMe
-                />
-              </ul>
-            </>
-          ) : standing.played ? (
-            <p className="text-xs text-zinc-500">
-              You didn’t solve today’s puzzle, so you’re not on today’s board.
-            </p>
-          ) : (
-            <p className="text-xs text-zinc-500">
-              You haven’t finished today’s daily yet. Solve it to appear on the board.
-            </p>
-          )}
-        </div>
-      ) : null}
-    </div>
-  )
 }
 
 function lifetimeValue(board: LifetimeBoard, value: number): string {
@@ -314,9 +152,14 @@ export function LeaderboardModal({
   profile,
   onClose,
   onSignIn,
+  refreshKey = 0,
 }: LeaderboardModalProps) {
   const [tab, setTab] = useState<LeaderboardTab>('today')
   const [lifetimeBoard, setLifetimeBoard] = useState<LifetimeBoard>('solved')
+
+  useEffect(() => {
+    if (open) setTab('today')
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -411,6 +254,7 @@ export function LeaderboardModal({
               user={user}
               displayName={displayName}
               onSignIn={onSignIn}
+              refreshKey={refreshKey}
             />
           ) : (
             <>

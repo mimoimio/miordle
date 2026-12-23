@@ -7,6 +7,7 @@ import { Header } from './components/Header'
 import { Keyboard } from './components/Keyboard'
 import { LeaderboardModal } from './components/LeaderboardModal'
 import { MainMenu } from './components/MainMenu'
+import { PostGameModal } from './components/PostGameModal'
 import { StatsModal } from './components/StatsModal'
 import { Toast } from './components/Toast'
 import { VALID_WORDS } from './data/words'
@@ -37,7 +38,7 @@ const FLIP_DURATION = 560
 const REVEAL_TOTAL = (WORD_LENGTH - 1) * REVEAL_STAGGER + FLIP_DURATION
 
 type View = 'menu' | Mode
-type Modal = 'stats' | 'leaderboard' | 'auth' | 'account' | null
+type Modal = 'stats' | 'leaderboard' | 'auth' | 'account' | 'postgame' | null
 
 export default function App() {
   const [today, setToday] = useState(getToday)
@@ -61,6 +62,7 @@ export default function App() {
   const statsRef = useRef(stats)
   const activeUidRef = useRef<string | null>(null)
   const authEventSeenRef = useRef(false)
+  const authReturnRef = useRef<Modal>(null)
   const dayRef = useRef(today.dayIndex)
 
   const dailyTarget = wordForDay(today.dayIndex)
@@ -339,7 +341,7 @@ export default function App() {
       if (endTimer.current) window.clearTimeout(endTimer.current)
       endTimer.current = window.setTimeout(() => {
         showToast(won ? 'Splendid!' : `The word was ${session.target}`)
-        setModal('stats')
+        setModal(view === 'daily' ? 'postgame' : 'stats')
         endTimer.current = null
       }, REVEAL_TOTAL + 120)
     }
@@ -418,6 +420,17 @@ export default function App() {
     setView('menu')
   }
 
+  function openAuth(returnTo: Modal) {
+    authReturnRef.current = returnTo
+    setModal('auth')
+  }
+
+  function closeAuth() {
+    const returnTo = authReturnRef.current
+    authReturnRef.current = null
+    setModal(returnTo)
+  }
+
   function enterDaily() {
     cancelPendingAnimations()
     if (dailySave) {
@@ -484,13 +497,29 @@ export default function App() {
           .join(''),
       )
       .join('\n')
+    const url = `${window.location.origin}${window.location.pathname}`
 
-    return `${header} ${score}\n\n${grid}`
+    return `${header} ${score}\n\n${grid}\n\n${url}`
   }
 
-  async function copyShareText() {
+  async function shareResult() {
     const text = buildShareText()
 
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ text })
+        showToast('Shared!')
+        return
+      } catch (error) {
+        // Cancelled shares are not failures; fall through to copying on other errors.
+        if (error instanceof DOMException && error.name === 'AbortError') return
+      }
+    }
+
+    await copyShareText(text)
+  }
+
+  async function copyShareText(text: string) {
     try {
       await navigator.clipboard.writeText(text)
       showToast('Copied to clipboard')
@@ -516,6 +545,8 @@ export default function App() {
   }
 
   const accountLabel = authUser ? (profile?.displayName ?? displayNameFor(authUser)) : null
+  const boardRefreshKey = `${dailySave?.submitted ? 1 : 0}:${profile?.totalSolved ?? 0}:${profile?.totalPoints ?? 0}`
+  const dailyResultTime = dailySave ? dailyElapsedMs(dailySave, now) : null
 
   return (
     <div className="flex min-h-dvh flex-col bg-zinc-950 text-zinc-50">
@@ -527,7 +558,7 @@ export default function App() {
         onBack={goBack}
         onOpenStats={() => setModal('stats')}
         onOpenLeaderboard={() => setModal('leaderboard')}
-        onAccount={() => setModal(authUser ? 'account' : 'auth')}
+        onAccount={() => (authUser ? setModal('account') : openAuth(null))}
       />
       <Toast message={message} />
 
@@ -581,7 +612,26 @@ export default function App() {
         dateKey={today.dateKey}
         showResult={showResult}
         onClose={() => setModal(null)}
-        onShare={copyShareText}
+        onShare={shareResult}
+      />
+
+      <PostGameModal
+        open={modal === 'postgame'}
+        today={today}
+        status={dailyStatus ?? 'playing'}
+        attempts={dailySave?.guesses.length ?? 0}
+        target={dailyTarget}
+        timeMs={dailyResultTime}
+        user={authUser}
+        profile={profile}
+        cloudEnabled={isCloudEnabled}
+        submitted={dailySave?.submitted ?? false}
+        refreshKey={boardRefreshKey}
+        onClose={() => setModal(null)}
+        onShare={shareResult}
+        onSignIn={() => openAuth('postgame')}
+        onOpenStats={() => setModal('stats')}
+        onOpenLeaderboard={() => setModal('leaderboard')}
       />
 
       {isCloudEnabled ? (
@@ -592,9 +642,10 @@ export default function App() {
             user={authUser}
             profile={profile}
             onClose={() => setModal(null)}
-            onSignIn={() => setModal('auth')}
+            onSignIn={() => openAuth('leaderboard')}
+            refreshKey={boardRefreshKey}
           />
-          <AuthModal open={modal === 'auth'} onClose={() => setModal(null)} />
+          <AuthModal open={modal === 'auth'} onClose={closeAuth} />
           {authUser ? (
             <AccountModal
               open={modal === 'account'}
